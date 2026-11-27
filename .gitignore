@@ -1,0 +1,14 @@
+# downloaded / generated data
+data/pages/
+data/hf_iam_pagelevel/
+data/features.csv
+models/
+results/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+penv/
+.ipynb_checkpoints/
