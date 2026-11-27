@@ -112,6 +112,32 @@ prints accuracy, balanced accuracy and the majority-class baseline for every cat
 Compare against the baseline. Several traits are rare: lack of discipline is 4% positive, poor
 concentration 6%, non-communicativeness 7%. Accuracy alone flatters those.
 
+## Validation tests (`tests/test_verification.py`)
+
+```bash
+pytest -v tests/                          # after training; uses the best available model
+HWGRAPH_MODEL=deep pytest -v tests/       # features | deep | ensemble
+HWGRAPH_VERIFY_LIMIT=10 pytest tests/     # quick run on 10 pages
+```
+
+All tests use only the 5% verification split (writers never seen in training).
+
+| Group | What it checks |
+|---|---|
+| Split integrity | split is ~5%; no writer in both splits; labels valid; images present |
+| Leakage | each trained model's recorded training writers exclude every verification writer |
+| Output contract | every page yields complete JSON: all 27 metrics, 7 categories, 8 traits; probabilities sum to 1 and argmax matches the prediction; no NaN; ground truth attached and marked as an unseen writer; output is deterministic |
+| Plausibility | measurements are physically sensible (≥2 lines, x-height 8–150 px, \|slant\| ≤ 60°, ...) on ≥90% of pages |
+| Performance | categories: mean balanced accuracy ≥ chance + 0.10; traits: mean balanced accuracy ≥ 0.60; no trait collapsed to a single predicted class |
+
+Labels with fewer than 3 examples per class in the split aren't scored. Thresholds can be
+overridden with `HWGRAPH_CAT_MARGIN`, `HWGRAPH_TRAIT_MIN` and `HWGRAPH_MIN_CLASS`. Per-label
+metrics are written to `results/test_verification_report.json`.
+
+Before training, only the split-integrity tests run; the rest skip. I checked the suite against
+a deliberately untrained placeholder model: it passes the integrity, leakage, output and
+plausibility tests and fails all three performance tests.
+
 ## Measurement notes (`hwa/`)
 
 - `ingest.py`: lighting correction, Sauvola+Otsu binarization, scanner-edge removal, deskew, line segmentation.
