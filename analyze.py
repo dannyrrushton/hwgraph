@@ -138,13 +138,17 @@ def combine(models, path, f):
 
 
 # ------------------------------------------------------------------ main entry
+# sample pages shipped in the repo root, renamed from their IAM form id
+DEMO_PAGES = {"demo01.png": "c06-095.png"}
+
+
 def ground_truth(image_name):
     ds_p, sp_p = ROOT / "data" / "dataset.csv", ROOT / "data" / "split.csv"
     if not (ds_p.exists() and sp_p.exists()):
         return None
     ds = pd.read_csv(ds_p, dtype={"writer": str}).merge(
         pd.read_csv(sp_p, dtype={"writer": str})[["form", "split"]], on="form")
-    row = ds[ds.image == image_name]
+    row = ds[ds.image == DEMO_PAGES.get(image_name, image_name)]
     return None if row.empty else row.iloc[0]
 
 

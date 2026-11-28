@@ -1,0 +1,11 @@
+# What the demo needs (CPU only). setup.sh / setup.bat install these into .venv for you.
+# PyTorch is installed by the setup script first (CPU build), then this file.
+torch>=2.2
+transformers>=5,<6        # the deep model was saved with transformers 5.x
+scikit-learn==1.9.1       # must match the version that saved models/features_model.joblib
+numpy>=2.0
+pandas>=2.0
+joblib>=1.3
+opencv-python-headless>=4.8
+scikit-image>=0.21
+gradio>=5

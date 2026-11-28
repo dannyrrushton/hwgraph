@@ -6,35 +6,105 @@ measurements, 7 graphology categories, and 8 graphology personality traits.
 > Graphology has not been shown to predict personality. This reproduces a graphology labeling
 > scheme; it does not measure psychology.
 
-## Demo: one document in, one analysis out (no training needed)
+## Demo: one handwriting page in, one analysis out
 
-The trained models ship in this repo via [Git LFS](https://git-lfs.com), so you can run the demo
-straight after cloning.
+No training and no technical knowledge needed. You need a computer with internet access for the
+first run, and about 2 GB of free disk space.
+
+### Step 1: install Python (once)
+
+Download **Python 3.12** from <https://www.python.org/downloads/> and install it.
+On Windows, tick **"Add python.exe to PATH"** on the first screen of the installer.
+
+### Step 2: download this project
+
+On this GitHub page, click the green **Code** button, then **Download ZIP**. Unzip the file
+(Windows: right-click → *Extract All*; Mac: double-click it).
+
+### Step 3: start the demo
+
+- **Windows:** open the unzipped folder and double-click **`start_demo.bat`**. If Windows asks
+  whether to run it, choose *More info* → *Run anyway*.
+- **Mac:** open the *Terminal* app, type `bash ` (with a space), drag **`start_demo.sh`** from the
+  unzipped folder into the Terminal window, and press Enter.
+- **Linux:** in a terminal, run `bash start_demo.sh` from the project folder.
+
+The first time, it sets everything up. This takes 5–10 minutes and is only needed once. Your web
+browser then opens the demo with a sample page already loaded. Press **Analyze**. The first
+analysis takes a few extra seconds while the models load. To stop the demo, close the black
+command window.
+
+### The sample page: `demo01.png`
+
+`demo01.png` is a real scanned page from the IAM handwriting dataset (form `c06-095`). It's eight
+lines of neat, slightly right-leaning print in pencil, copying a short passage that begins
+*"That's how I got into all this trouble."* The writer was in the held-out test group, so the
+models never saw any of this person's handwriting during training.
+
+Expected result: all 7 categories and all 8 traits match the dataset's labels.
+
+| Category | Prediction | Confidence |
+|---|---|---|
+| Baseline | descending | 0.56 |
+| Top margin | medium or bigger | 0.63 |
+| Letter size | medium | 0.86 |
+| Line spacing | medium | 0.58 |
+| Word spacing | small | 0.40 |
+| Pen pressure | light | 1.00 |
+| Slant | a little inclined | 0.85 |
+
+Traits: not emotionally stable, high or average mental energy, modest, not harmonious; no lack of
+discipline, poor concentration, non-communicativeness or social isolation. Measurements: slant
+18.5°, 8 lines, about 57 words.
+
+### Trying your own handwriting
+
+Drop a photo or scan of a handwritten page onto the image box and press **Analyze**. For best
+results, use one full page of unlined paper with several lines of writing, photographed straight on
+in even light. The models learned from scanned pages, so phone photos with shadows or ruled lines
+will be less reliable.
+
+### What the results mean
+
+- **Overlay image:** shows what the program measured. Red lines are baselines, orange lines are the
+  tops of small letters, green marks show the slant.
+- **Categories:** 7 graphology readings of the page, each with a confidence from 0 to 1.
+- **Traits:** 8 graphology personality traits, worked out from the categories by fixed rules.
+- **Full JSON:** every number, for download.
+
+Graphology has not been shown to predict personality. The traits reproduce the labeling scheme the
+models were trained on, not real psychological measures.
+
+### If something goes wrong
+
+- *"Python 3.11, 3.12 or 3.13 is needed"*: install Python 3.12 (step 1). On Windows, re-run the
+  installer, choose *Modify*, and make sure *Add to PATH* is ticked.
+- *Setup stopped part way*: check your internet connection and start the demo again. It picks up
+  where it stopped.
+- *The browser didn't open*: go to <http://127.0.0.1:7860> yourself.
+- *Start completely fresh*: delete the `.venv` folder inside the project and start the demo again.
+
+### For developers
 
 ```bash
-# git-lfs must be installed *before* cloning (Arch: pacman -S git-lfs, macOS: brew install git-lfs)
-git lfs install
+git lfs install                       # models are stored with Git LFS (pacman/brew/apt install git-lfs)
 git clone git@github.com:dannyrrushton/hwgraph.git && cd hwgraph
-# already cloned without LFS? run: git lfs pull
+bash setup.sh                         # or: pip install -r requirements-demo.txt into any venv
 
-pip install -r requirements.txt   # install PyTorch first if you want a CUDA build
-
-python demo.py page.png           # readable report in the terminal
-python demo.py --web              # browser UI at http://127.0.0.1:7860
+.venv/bin/python demo.py              # terminal report for demo01.png
+.venv/bin/python demo.py page.png     # any image
+.venv/bin/python demo.py --web        # browser UI at http://127.0.0.1:7860
 ```
 
-Without git-lfs, the model files are small text pointers. `demo.py` and `analyze.py` detect this and
-tell you to run `git lfs pull`.
+`setup.sh` / `setup.bat` create `.venv`, install CPU-only PyTorch and `requirements-demo.txt`, and
+run `fetch_models.py`. That script replaces Git LFS pointer files (from *Download ZIP* or a clone
+without git-lfs) with the real models, checked by SHA-256. scikit-learn is pinned to 1.9.1, the
+version that saved the feature model.
 
-The terminal mode prints the measurements, the 7 categories with confidence bars, and the 8 traits.
-It saves the full JSON and a QA overlay (red = baseline, orange = x-height top, green = slant) to
-`results/demo/`. The web mode shows the same on one page and has a JSON download. If the image is a
-dataset page, both modes also show the true labels and whether the writer was seen in training.
-With `data/` downloaded, `python demo.py` with no image uses a verification page, and the web UI
-lists verification pages as examples. The page images are IAM data and aren't in the repo.
-
-`--model features|deep|ensemble` picks the model (default: ensemble). The deep model runs on CPU
-in seconds. It fetches the small DINOv2 config from Hugging Face on first use.
+The terminal mode saves the full JSON and the overlay to `results/demo/`. `--model
+features|deep|ensemble` picks the model (default: ensemble). If the image is a dataset page
+(including `demo01.png`), both modes show the true labels and whether the writer was seen in
+training. With `data/` downloaded, the web UI also lists other verification pages as examples.
 
 The deep model is stored in half precision (175 MB instead of 350 MB). Verification scores are
 identical to the full-precision weights. `train_deep.py` saves in half precision too.
@@ -188,4 +258,5 @@ plausibility tests and fails all three performance tests.
 accuracy ranges from 0.55 (slant) to 0.89 (line spacing). Traits are weaker: `lack_of_discipline`
 scores below chance and `mental_energy` barely above it. Retraining overwrites these files.
 
-The models were trained on IAM, which is licensed for non-commercial research only.
+The models were trained on IAM, and `demo01.png` is an IAM page (form c06-095). IAM is licensed for
+non-commercial research only.

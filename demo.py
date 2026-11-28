@@ -1,14 +1,17 @@
 """Demo: one handwriting document in, one analysis out.
 
+    python demo.py                           # analyze the sample page demo01.png
     python demo.py page.png                  # readable report in the terminal; saves JSON + overlay
-    python demo.py                           # no image: uses a verification page from data/pages/
     python demo.py page.png --model features # features | deep | ensemble | auto (default)
-    python demo.py --web                     # browser UI (needs gradio)
+    python demo.py --web                     # browser UI (needs gradio); opens with demo01.png loaded
 
-The models ship in the repo via Git LFS, so no training is needed. Outputs go to results/demo/.
+Non-technical users: run start_demo.bat (Windows) or start_demo.sh (macOS/Linux) instead; they set
+everything up and open the browser UI. The models ship in the repo via Git LFS, so no training is
+needed. Outputs go to results/demo/.
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -19,17 +22,19 @@ sys.path.insert(0, str(ROOT))
 from analyze import analyze, load_models  # noqa: E402
 
 OUT_DIR = ROOT / "results" / "demo"
+SAMPLE = ROOT / "demo01.png"   # IAM form c06-095, a verification-split writer the models never saw
 KEY_METRICS = ["slant_deg", "x_height_px", "word_spacing", "line_spacing", "baseline_waviness",
                "ink_raw_mean", "margin_left", "n_lines", "n_words"]
 
 
 def example_pages(n=6):
-    """Verification pages (writers the models never saw), if the dataset is downloaded."""
+    """The shipped sample page, plus verification pages (unseen writers) if the dataset is downloaded."""
+    out = [str(SAMPLE)] if SAMPLE.exists() else []
     sp, pages = ROOT / "data" / "split.csv", ROOT / "data" / "pages"
-    if not (sp.exists() and pages.is_dir()):
-        return []
-    forms = pd.read_csv(sp).query("split == 'verification'").form
-    return [str(p) for f in forms if (p := pages / f"{f}.png").exists()][:n]
+    if sp.exists() and pages.is_dir():
+        forms = pd.read_csv(sp).query("split == 'verification'").form
+        out += [str(p) for f in forms if f != "c06-095" and (p := pages / f"{f}.png").exists()]
+    return out[:n]
 
 
 def run(image, models, dpi=None):
@@ -109,6 +114,7 @@ def _md_tables(res):
 
 
 def web(model_choice, port):
+    os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
     try:
         import gradio as gr
     except ImportError:
@@ -124,16 +130,20 @@ def web(model_choice, port):
         return (str(ov), *_md_tables(res), res, str(js))
 
     with gr.Blocks(title="Handwriting analysis demo") as ui:
-        gr.Markdown("# Handwriting analysis\nUpload one page of handwriting and get one analysis: "
-                    "measurements, 7 graphology categories and 8 graphology traits.")
+        gr.Markdown("# Handwriting analysis\nA sample page (demo01.png) is already loaded: press "
+                    "**Analyze**. To try your own, drop a photo or scan of a handwritten page on the "
+                    "image box. One page in, one analysis out: measurements, 7 graphology categories "
+                    "and 8 graphology traits. The first analysis takes a little longer while the "
+                    "models load.")
         with gr.Row():
             with gr.Column(scale=1):
-                img = gr.Image(type="filepath", label="Handwriting page")
+                img = gr.Image(type="filepath", label="Handwriting page",
+                               value=str(SAMPLE) if SAMPLE.exists() else None)
                 which = gr.Dropdown(["auto", "features", "deep", "ensemble"], value=model_choice, label="Model")
                 btn = gr.Button("Analyze", variant="primary")
                 ex = example_pages()
                 if ex:
-                    gr.Examples(ex, inputs=img, label="Verification pages (unseen writers)")
+                    gr.Examples(ex, inputs=img, label="Sample pages (writers the models never saw)")
             with gr.Column(scale=1):
                 overlay = gr.Image(label="QA overlay: red = baseline, orange = x-height, green = slant")
         cats, traits, metrics, disc = gr.Markdown(), gr.Markdown(), gr.Markdown(), gr.Markdown()
@@ -141,7 +151,8 @@ def web(model_choice, port):
             raw = gr.JSON()
             dl = gr.File(label="Download JSON")
         btn.click(go, [img, which], [overlay, cats, traits, metrics, disc, raw, dl])
-    ui.launch(server_port=port)
+    print("Opening the demo in your browser. Keep this window open; close it to stop the demo.")
+    ui.launch(server_port=port, inbrowser=True)
 
 
 def main():
@@ -154,12 +165,7 @@ def main():
     a = ap.parse_args()
     if a.web:
         return web(a.model, a.port)
-    image = a.image
-    if image is None:
-        ex = example_pages(1)
-        if not ex:
-            sys.exit("Give an image path: python demo.py page.png")
-        image = ex[0]
+    image = a.image or str(SAMPLE)
     if not Path(image).exists():
         sys.exit(f"not found: {image}")
     res, js, ov = run(image, load_models(a.model), dpi=a.dpi)
