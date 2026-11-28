@@ -40,13 +40,13 @@ def example_pages(n=6):
 def run(image, models, dpi=None):
     """Analyze one image; save JSON and QA overlay to results/demo/. Returns (result, json_path, overlay_path)."""
     import cv2
-    from hwa.overlay import debug_overlay
+    from hwa.overlay import measurement_overlay
     page, res = analyze(image, models, dpi=dpi)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     stem = Path(image).stem
     js, ov = OUT_DIR / f"{stem}.json", OUT_DIR / f"{stem}_overlay.png"
     js.write_text(json.dumps(res, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
-    cv2.imwrite(str(ov), debug_overlay(page))
+    cv2.imwrite(str(ov), measurement_overlay(page, {k: v["value"] for k, v in res["metrics"].items()}))
     return res, js, ov
 
 
@@ -154,19 +154,18 @@ def web(model_choice, port):
 
     with gr.Blocks(title="Handwriting Analysis") as ui:
         gr.HTML(demo_ui.hero())
-        with gr.Row(equal_height=True):
-            with gr.Column(scale=1):
-                img = gr.Image(type="filepath", label="Handwriting page",
+        with gr.Row():
+            with gr.Column(scale=3, min_width=320):
+                img = gr.Image(type="filepath", label="Handwriting page", height=380,
                                value=str(SAMPLE) if SAMPLE.exists() else None)
-                with gr.Row():
-                    which = gr.Dropdown(["auto", "features", "deep", "ensemble"], value=model_choice,
-                                        label="Model", scale=1)
-                    btn = gr.Button("Analyze", variant="primary", scale=1)
+            with gr.Column(scale=2, min_width=280):
+                which = gr.Dropdown(["auto", "features", "deep", "ensemble"], value=model_choice,
+                                    label="Model")
+                btn = gr.Button("Analyze", variant="primary")
                 ex = example_pages()
                 if ex:
                     gr.Examples(ex, inputs=img, label="Sample pages (writers the models never saw)")
-            with gr.Column(scale=1):
-                overlay = gr.Image(label="What was measured: red = baseline, orange = x-height, green = slant")
+        overlay = gr.Image(label="Measurement map", show_label=False, elem_classes="eth-overlay")
         heatmap = gr.HTML(demo_ui.EMPTY_HEATMAP, elem_classes="eth-section")
         with gr.Row():                               # columns stack on narrow screens
             with gr.Column(min_width=340):

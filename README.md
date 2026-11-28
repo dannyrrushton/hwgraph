@@ -65,8 +65,14 @@ will be less reliable.
 
 ### What the results mean
 
-- **Overlay image:** shows what the program measured. Red lines are baselines, orange lines are the
-  tops of small letters, green marks show the slant.
+- **Measurement map:** the page with every measurement drawn where it was taken. The legend on top
+  gives the page's values.
+  - Each line's letter-size band is shaded blue. Its baseline is a solid blue line, with dots where
+    it was sampled; dots off the line show a wavy baseline.
+  - Orange strokes show the slant against dotted upright guides.
+  - Aqua brackets under the line mark the gaps between words.
+  - The right-hand column numbers each line with its slant, and the arrows give the line spacing.
+  - The dashed box is the writing area; the shaded strips outside it are the margins.
 - **Categories:** 7 graphology readings of the page, each with a confidence from 0 to 1.
 - **Trait heat-map:** 8 graphology personality traits as tiles. Most are worked out from the
   categories by fixed rules; one uses a trained classifier. Deeper violet means the trait is more
@@ -106,7 +112,7 @@ run `fetch_models.py`. That script replaces Git LFS pointer files (from *Downloa
 without git-lfs) with the real models, checked by SHA-256. scikit-learn is pinned to 1.9.1, the
 version that saved the feature model.
 
-The terminal mode saves the full JSON and the overlay to `results/demo/`. `--model
+The terminal mode saves the full JSON and the measurement map to `results/demo/`. `--model
 features|deep|ensemble` picks the model (default: ensemble). If the image is a dataset page
 (including `demo01.png`), both modes show the true labels and whether the writer was seen in
 training. With `data/` downloaded, the web UI also lists other verification pages as examples.
@@ -255,7 +261,8 @@ plausibility tests and fails all three performance tests.
   (`hwa/synth.py`): slant r=0.99, line direction r=0.99, spacing r≈0.93–0.95, waviness r=0.96.
 - `graphology_legacy.py`: Python 3 port of HBPA's extractor (the measurements the labels came from).
   The original prompted a person to confirm slant; the port accepts the automatic reading.
-- `overlay.py`: `--overlay` QA image (red = baseline, orange = x-height top, green = slant).
+- `overlay.py`: `--overlay` QA image (red = baseline, orange = x-height top, green = slant), and the
+  annotated measurement map the demo shows (`measurement_overlay`).
 
 ## Shipped models
 
