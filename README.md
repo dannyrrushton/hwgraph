@@ -30,9 +30,8 @@ On this GitHub page, click the green **Code** button, then **Download ZIP**. Unz
 - **Linux:** in a terminal, run `bash start_demo.sh` from the project folder.
 
 The first time, it sets everything up. This takes 5–10 minutes and is only needed once. Your web
-browser then opens the demo with a sample page already loaded. Press **Analyze**. The first
-analysis takes a few extra seconds while the models load. To stop the demo, close the black
-command window.
+browser then opens the demo and reads the sample page straight away; its results appear after a
+few seconds while the models load. To stop the demo, close the black command window.
 
 ### The sample page: `demo01.png`
 
@@ -69,10 +68,13 @@ will be less reliable.
 - **Overlay image:** shows what the program measured. Red lines are baselines, orange lines are the
   tops of small letters, green marks show the slant.
 - **Categories:** 7 graphology readings of the page, each with a confidence from 0 to 1.
-- **Traits:** 8 graphology personality traits, worked out from the categories by fixed rules,
-  each with a probability from 0 to 1. A trait can show a probability just above 0.5 and still be
-  predicted "not observed": the prediction uses each category's single most likely reading, while
-  the probability weighs every possible reading.
+- **Trait heat-map:** 8 graphology personality traits as tiles. Most are worked out from the
+  categories by fixed rules; one uses a trained classifier. Deeper violet means the trait is more
+  likely, and the percentage is its probability. Tiles between 40% and 60% get a dashed
+  *borderline* outline. Hover over a tile (or tab to it) to see the rule behind it. The same
+  numbers are in *Trait details as a table*. A borderline trait can show just over 50% and still
+  be predicted "not observed": the prediction uses each category's single most likely reading,
+  while the percentage weighs every possible reading.
 - **Full JSON:** every number, for download.
 
 Graphology has not been shown to predict personality. The traits reproduce the labeling scheme the

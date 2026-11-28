@@ -98,6 +98,10 @@ def report(res):
 
 
 # ------------------------------------------------------------------ web
+def _w(s):
+    return str(s).replace("_", " ")
+
+
 def _md_tables(res):
     rec = res["dataset_record"]
     head = ""
@@ -110,20 +114,20 @@ def _md_tables(res):
     gt_sep = " | ---" if has_gt else ""
 
     def gt(d):
-        return f" | {'✓' if d['correct'] else '✗ ' + d['actual']}" if has_gt else ""
+        return f" | {'✓' if d['correct'] else '✗ ' + _w(d['actual'])}" if has_gt else ""
 
     cats = [f"| Category | Prediction | Confidence{gt_col} |", f"| --- | --- | ---{gt_sep} |"]
-    cats += [f"| {c} | {d['predicted']} | {d['confidence']:.2f}{gt(d)} |"
+    cats += [f"| {_w(c)} | {_w(d['predicted'])} | {d['confidence']:.2f}{gt(d)} |"
              for c, d in res["graphology_features"].items()]
     traits = [f"| Trait | Prediction | Probability | Method{gt_col} |", f"| --- | --- | --- | ---{gt_sep} |"]
     for t, d in res["personality_traits"].items():
         p, how = _trait_prob(d)
-        traits.append(f"| {t} | {d['predicted']} | {p:.2f} | {how}{gt(d)} |")
+        traits.append(f"| {_w(t)} | {_w(d['predicted'])} | {p:.2f} | {how}{gt(d)} |")
     traits.append(f"\n<small>{RULES_NOTE}</small>")
     metrics = ["| Measurement | Value | Meaning |", "| --- | --- | --- |"]
     metrics += [f"| {k} | {res['metrics'][k]['value']} | {res['metrics'][k]['description']} |" for k in KEY_METRICS]
-    return (head + "\n".join(cats), "\n".join(traits), "\n".join(metrics),
-            f"*{res['disclaimer']}*")
+    return ("### Graphology categories\n" + head + "\n".join(cats), "\n".join(traits),
+            "### Measurements\n" + "\n".join(metrics), res["disclaimer"])
 
 
 def web(model_choice, port):
@@ -132,40 +136,55 @@ def web(model_choice, port):
         import gradio as gr
     except ImportError:
         sys.exit("The web demo needs gradio: pip install gradio")
-    cache = {}
+    import hashlib
+    import demo_ui
+    models, results = {}, {}
 
     def go(image, which):
         if not image:
             raise gr.Error("Upload a handwriting image first.")
-        if which not in cache:
-            cache[which] = load_models(which)
-        res, js, ov = run(image, cache[which])
-        return (str(ov), *_md_tables(res), res, str(js))
+        key = (which, hashlib.md5(Path(image).read_bytes()).hexdigest())
+        if key not in results:                       # re-opening the page doesn't re-analyze
+            if which not in models:
+                models[which] = load_models(which)
+            results[key] = run(image, models[which])
+        res, js, ov = results[key]
+        cats, traits, metrics, disc = _md_tables(res)
+        return (str(ov), demo_ui.trait_heatmap(res), cats, metrics, traits, disc, res, str(js))
 
-    with gr.Blocks(title="Handwriting analysis demo") as ui:
-        gr.Markdown("# Handwriting analysis\nA sample page (demo01.png) is already loaded: press "
-                    "**Analyze**. To try your own, drop a photo or scan of a handwritten page on the "
-                    "image box. One page in, one analysis out: measurements, 7 graphology categories "
-                    "and 8 graphology traits. The first analysis takes a little longer while the "
-                    "models load.")
-        with gr.Row():
+    with gr.Blocks(title="Handwriting Analysis") as ui:
+        gr.HTML(demo_ui.hero())
+        with gr.Row(equal_height=True):
             with gr.Column(scale=1):
                 img = gr.Image(type="filepath", label="Handwriting page",
                                value=str(SAMPLE) if SAMPLE.exists() else None)
-                which = gr.Dropdown(["auto", "features", "deep", "ensemble"], value=model_choice, label="Model")
-                btn = gr.Button("Analyze", variant="primary")
+                with gr.Row():
+                    which = gr.Dropdown(["auto", "features", "deep", "ensemble"], value=model_choice,
+                                        label="Model", scale=1)
+                    btn = gr.Button("Analyze", variant="primary", scale=1)
                 ex = example_pages()
                 if ex:
                     gr.Examples(ex, inputs=img, label="Sample pages (writers the models never saw)")
             with gr.Column(scale=1):
-                overlay = gr.Image(label="QA overlay: red = baseline, orange = x-height, green = slant")
-        cats, traits, metrics, disc = gr.Markdown(), gr.Markdown(), gr.Markdown(), gr.Markdown()
+                overlay = gr.Image(label="What was measured: red = baseline, orange = x-height, green = slant")
+        heatmap = gr.HTML(demo_ui.EMPTY_HEATMAP, elem_classes="eth-section")
+        with gr.Row():                               # columns stack on narrow screens
+            with gr.Column(min_width=340):
+                cats = gr.Markdown(elem_classes="eth-section")
+            with gr.Column(min_width=340):
+                metrics = gr.Markdown(elem_classes="eth-section")
+        with gr.Accordion("Trait details as a table", open=False):
+            traits = gr.Markdown(elem_classes="eth-section")
         with gr.Accordion("Full JSON", open=False):
             raw = gr.JSON()
             dl = gr.File(label="Download JSON")
-        btn.click(go, [img, which], [overlay, cats, traits, metrics, disc, raw, dl])
+        disc = gr.Markdown(elem_classes="eth-note")
+        outputs = [overlay, heatmap, cats, metrics, traits, disc, raw, dl]
+        btn.click(go, [img, which], outputs)
+        if SAMPLE.exists():                          # show the sample's reading straight away
+            ui.load(go, [img, which], outputs)
     print("Opening the demo in your browser. Keep this window open; close it to stop the demo.")
-    ui.launch(server_port=port, inbrowser=True)
+    ui.launch(server_port=port, inbrowser=True, theme=demo_ui.theme(), css=demo_ui.CSS, head=demo_ui.HEAD)
 
 
 def main():

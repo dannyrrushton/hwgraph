@@ -43,6 +43,19 @@ def traits_from_categories(c: dict) -> dict:
     }
 
 
+# traits_from_categories() in words, for people reading the demo
+TRAIT_RULES_TEXT = {
+    "emotional_stability": "Stable unless the slant is extremely reclined, extremely inclined or irregular, "
+                           "or the baseline descends.",
+    "mental_energy": "High or average when pen pressure is heavy or medium, or letters are small or medium.",
+    "modesty": "Observed when the top margin is medium or bigger, or letters are small.",
+    "personal_harmony": "Harmonious when line spacing and word spacing are both medium.",
+    "lack_of_discipline": "Observed when the top margin is narrow and the slant is irregular.",
+    "poor_concentration": "Observed when letters are big and line spacing is small.",
+    "non_communicativeness": "Observed when letters are small and word spacing is big.",
+    "social_isolation": "Observed when word spacing or line spacing is big.",
+}
+
 _RULE_TABLE = None
 
 
