@@ -43,6 +43,36 @@ def traits_from_categories(c: dict) -> dict:
     }
 
 
+_RULE_TABLE = None
+
+
+def _rule_table():
+    """Every combination of category codes (3,402 of them) and the traits each one implies."""
+    global _RULE_TABLE
+    if _RULE_TABLE is None:
+        import itertools
+        import numpy as np
+        cats = list(FEATURE_CATS)
+        combos = np.array(list(itertools.product(*(range(len(FEATURE_CATS[c])) for c in cats))))
+        rows = [traits_from_categories(dict(zip(cats, map(int, combo)))) for combo in combos]
+        traits = np.array([[r[t] for t in TRAITS] for r in rows], dtype=float)
+        _RULE_TABLE = cats, combos, traits
+    return _RULE_TABLE
+
+
+def trait_probs_from_categories(cat_probs: dict) -> dict:
+    """Push category probabilities through the rulebook: P(trait) = total probability of every
+    category combination whose rules give the trait. Treats the 7 categories as independent.
+    cat_probs = {category: array of class probabilities}. Returns {trait: probability}."""
+    import numpy as np
+    cats, combos, traits = _rule_table()
+    w = np.ones(len(combos))
+    for j, c in enumerate(cats):
+        w *= np.asarray(cat_probs[c], float)[combos[:, j]]
+    p = w @ traits / max(w.sum(), 1e-12)
+    return {t: float(p[i]) for i, t in enumerate(TRAITS)}
+
+
 def trait_text(trait: str, value: int) -> str:
     pos, neg = TRAITS[trait]
     return pos if value == 1 else neg

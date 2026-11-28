@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from hwa.features import FEATURE_DOCS  # noqa: E402
 from hwa.graph_features import LEGACY_NAMES, page_vector  # noqa: E402
-from hwa.graphology import FEATURE_CATS, TRAITS, trait_text, traits_from_categories  # noqa: E402
+from hwa.graphology import (FEATURE_CATS, TRAITS, trait_probs_from_categories, trait_text,  # noqa: E402
+                            traits_from_categories)
 
 FEATURES_MODEL = ROOT / "models" / "features_model.joblib"
 DEEP_MODEL = ROOT / "models" / "deep" / "model.pt"
@@ -121,19 +122,25 @@ def load_models(which):
 
 
 def combine(models, path, f):
-    """Average category probabilities across models; average trait probabilities where models
-    have a trait classifier, otherwise derive the trait from the predicted categories by rule."""
+    """Average category probabilities across models; average trait probabilities where every model
+    has a trait classifier, otherwise derive the trait from the predicted categories by rule.
+
+    Every trait also gets a probability from the category probabilities pushed through the rules
+    (trait_probs_from_categories). It is reported, not used to decide: on the verification split,
+    deciding by it (or averaging it with any available classifier) did not beat this scheme and
+    under-predicts traits whose rule needs two conditions at once."""
     outs = [m.predict(path, f) for m in models]
     cats = {c: np.mean([o[0][c] for o in outs], axis=0) for c in FEATURE_CATS}
     codes = {c: int(np.argmax(p)) for c, p in cats.items()}
     rule = traits_from_categories(codes)
+    soft = trait_probs_from_categories(cats)
     traits = {}
     for t in TRAITS:
         probs = [o[1][t][0] for o in outs if o[1][t][0] is not None]
         if probs and len(probs) == len(outs):
-            p = float(np.mean(probs)); traits[t] = (int(p >= 0.5), p, "classifier")
+            p = float(np.mean(probs)); traits[t] = (int(p >= 0.5), p, "classifier", soft[t])
         else:
-            traits[t] = (rule[t], None, "rules_from_predicted_categories")
+            traits[t] = (rule[t], None, "rules_from_predicted_categories", soft[t])
     return cats, traits
 
 
@@ -160,8 +167,9 @@ def analyze(path, models, dpi=None):
         code = int(np.argmax(p))
         cats[c] = {"predicted": FEATURE_CATS[c][code], "confidence": _num(p[code]),
                    "probabilities": {FEATURE_CATS[c][i]: _num(v) for i, v in enumerate(p)}}
-    traits = {t: {"predicted": trait_text(t, v), "value": v, "probability_observed": _num(p), "method": m}
-              for t, (v, p, m) in traits_p.items()}
+    traits = {t: {"predicted": trait_text(t, v), "value": v, "probability_observed": _num(p),
+                  "probability_from_categories": _num(ps), "method": m}
+              for t, (v, p, m, ps) in traits_p.items()}
 
     gt = ground_truth(Path(path).name)
     record = None

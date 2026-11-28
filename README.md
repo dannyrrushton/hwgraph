@@ -69,7 +69,10 @@ will be less reliable.
 - **Overlay image:** shows what the program measured. Red lines are baselines, orange lines are the
   tops of small letters, green marks show the slant.
 - **Categories:** 7 graphology readings of the page, each with a confidence from 0 to 1.
-- **Traits:** 8 graphology personality traits, worked out from the categories by fixed rules.
+- **Traits:** 8 graphology personality traits, worked out from the categories by fixed rules,
+  each with a probability from 0 to 1. A trait can show a probability just above 0.5 and still be
+  predicted "not observed": the prediction uses each category's single most likely reading, while
+  the probability weighs every possible reading.
 - **Full JSON:** every number, for download.
 
 Graphology has not been shown to predict personality. The traits reproduce the labeling scheme the
@@ -204,6 +207,7 @@ python analyze.py page.png --model deep --out r.json --overlay qa.png --dpi 300
   "legacy_graphology_metrics": {"legacy_baseline_angle": 0.12, "...": "7 HBPA measurements"},
   "graphology_features": {"slant": {"predicted": "...", "confidence": 0.81, "probabilities": {}, "actual": "...", "correct": true}},
   "personality_traits": {"emotional_stability": {"predicted": "stable", "value": 1, "probability_observed": 0.88,
+                         "probability_from_categories": 0.81,
                          "method": "classifier", "actual": "stable", "correct": true}},
   "qa": {"lines_detected": 10, "words_estimated": 84, "page_rotation_removed_deg": 0.0},
   "disclaimer": "..."

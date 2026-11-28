@@ -50,6 +50,19 @@ def run(image, models, dpi=None):
     return res, js, ov
 
 
+RULES_NOTE = ("Probability: from a trained trait classifier where one is used, otherwise the chance "
+              "the graphology rules give the trait when every combination of category readings is "
+              "weighed by its probability. Rule-based predictions apply the rules to the single most "
+              "likely reading of each category, so near 0.5 the two can disagree.")
+
+
+def _trait_prob(d):
+    """(probability, short method label) for display."""
+    if d["probability_observed"] is not None:
+        return d["probability_observed"], "classifier"
+    return d["probability_from_categories"], "rules"
+
+
 def _bar(p, width=20):
     n = round((p or 0) * width)
     return "█" * n + "·" * (width - n)
@@ -78,10 +91,9 @@ def report(res):
         out.append(f"  {c:<14} {d['predicted']:<34} {_bar(d['confidence'])} {d['confidence']:.2f}{_mark(d)}")
     out += ["", "PERSONALITY TRAITS (graphology rules)"]
     for t, d in res["personality_traits"].items():
-        p = d["probability_observed"]
-        prob = f"p={p:.2f}" if p is not None else "from categories"
-        out.append(f"  {t:<22} {d['predicted']:<18} {prob:<16}{_mark(d)}")
-    out += ["", res["disclaimer"]]
+        p, how = _trait_prob(d)
+        out.append(f"  {t:<22} {d['predicted']:<18} {_bar(p, 10)} {p:.2f}  {how:<11}{_mark(d)}")
+    out += ["", RULES_NOTE, "", res["disclaimer"]]
     return "\n".join(out)
 
 
@@ -105,8 +117,9 @@ def _md_tables(res):
              for c, d in res["graphology_features"].items()]
     traits = [f"| Trait | Prediction | Probability | Method{gt_col} |", f"| --- | --- | --- | ---{gt_sep} |"]
     for t, d in res["personality_traits"].items():
-        p = d["probability_observed"]
-        traits.append(f"| {t} | {d['predicted']} | {'—' if p is None else f'{p:.2f}'} | {d['method']}{gt(d)} |")
+        p, how = _trait_prob(d)
+        traits.append(f"| {t} | {d['predicted']} | {p:.2f} | {how}{gt(d)} |")
+    traits.append(f"\n<small>{RULES_NOTE}</small>")
     metrics = ["| Measurement | Value | Meaning |", "| --- | --- | --- |"]
     metrics += [f"| {k} | {res['metrics'][k]['value']} | {res['metrics'][k]['description']} |" for k in KEY_METRICS]
     return (head + "\n".join(cats), "\n".join(traits), "\n".join(metrics),

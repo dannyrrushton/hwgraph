@@ -218,6 +218,8 @@ def test_trait_fields_valid(results):
             assert p is None or 0 <= p <= 1, f"{r.form}/{t}"
             if p is not None:
                 assert v["value"] == int(p >= 0.5), f"{r.form}/{t}: value inconsistent with probability"
+            ps = v["probability_from_categories"]
+            assert ps is not None and 0 <= ps <= 1, f"{r.form}/{t}: rule probability missing or out of range"
 
 
 def test_metrics_physically_plausible(results):
