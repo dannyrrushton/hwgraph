@@ -2,7 +2,16 @@
 data/pages/
 data/hf_iam_pagelevel/
 data/features.csv
-models/
+# trained models ship via Git LFS (see .gitattributes); everything else in models/ stays local
+models/*
+!models/features_model.joblib
+!models/features_training_report.json
+!models/deep/
+models/deep/*
+!models/deep/model.pt
+!models/deep/config.json
+!models/deep/training_report.json
+!models/deep/training_log.csv
 results/
 
 # python

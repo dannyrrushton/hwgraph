@@ -6,7 +6,40 @@ measurements, 7 graphology categories, and 8 graphology personality traits.
 > Graphology has not been shown to predict personality. This reproduces a graphology labeling
 > scheme; it does not measure psychology.
 
-## Quick start (GPU machine)
+## Demo: one document in, one analysis out (no training needed)
+
+The trained models ship in this repo via [Git LFS](https://git-lfs.com), so you can run the demo
+straight after cloning.
+
+```bash
+# git-lfs must be installed *before* cloning (Arch: pacman -S git-lfs, macOS: brew install git-lfs)
+git lfs install
+git clone git@github.com:dannyrrushton/hwgraph.git && cd hwgraph
+# already cloned without LFS? run: git lfs pull
+
+pip install -r requirements.txt   # install PyTorch first if you want a CUDA build
+
+python demo.py page.png           # readable report in the terminal
+python demo.py --web              # browser UI at http://127.0.0.1:7860
+```
+
+Without git-lfs, the model files are small text pointers. `demo.py` and `analyze.py` detect this and
+tell you to run `git lfs pull`.
+
+The terminal mode prints the measurements, the 7 categories with confidence bars, and the 8 traits.
+It saves the full JSON and a QA overlay (red = baseline, orange = x-height top, green = slant) to
+`results/demo/`. The web mode shows the same on one page and has a JSON download. If the image is a
+dataset page, both modes also show the true labels and whether the writer was seen in training.
+With `data/` downloaded, `python demo.py` with no image uses a verification page, and the web UI
+lists verification pages as examples. The page images are IAM data and aren't in the repo.
+
+`--model features|deep|ensemble` picks the model (default: ensemble). The deep model runs on CPU
+in seconds. It fetches the small DINOv2 config from Hugging Face on first use.
+
+The deep model is stored in half precision (175 MB instead of 350 MB). Verification scores are
+identical to the full-precision weights. `train_deep.py` saves in half precision too.
+
+## Training from scratch (GPU machine)
 
 ```bash
 # 1. PyTorch for your CUDA version (https://pytorch.org/get-started/locally/), then:
@@ -148,8 +181,11 @@ plausibility tests and fails all three performance tests.
   The original prompted a person to confirm slant; the port accepts the automatic reading.
 - `overlay.py`: `--overlay` QA image (red = baseline, orange = x-height top, green = slant).
 
-## Not tested here
+## Shipped models
 
-All code was compiled and its data and inference paths exercised (cropping, model forward pass,
-checkpoint loading, JSON output). Per your instructions, no model was trained. The first real
-training run will be on your GPU machine.
+`models/` holds the trained feature model and deep model (DINOv2-base). On the 73 verification pages
+(32 writers never seen in training), the ensemble passes all 15 validation tests. Category balanced
+accuracy ranges from 0.55 (slant) to 0.89 (line spacing). Traits are weaker: `lack_of_discipline`
+scores below chance and `mental_energy` barely above it. Retraining overwrites these files.
+
+The models were trained on IAM, which is licensed for non-commercial research only.

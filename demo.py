@@ -1,0 +1,171 @@
+"""Demo: one handwriting document in, one analysis out.
+
+    python demo.py page.png                  # readable report in the terminal; saves JSON + overlay
+    python demo.py                           # no image: uses a verification page from data/pages/
+    python demo.py page.png --model features # features | deep | ensemble | auto (default)
+    python demo.py --web                     # browser UI (needs gradio)
+
+The models ship in the repo via Git LFS, so no training is needed. Outputs go to results/demo/.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from analyze import analyze, load_models  # noqa: E402
+
+OUT_DIR = ROOT / "results" / "demo"
+KEY_METRICS = ["slant_deg", "x_height_px", "word_spacing", "line_spacing", "baseline_waviness",
+               "ink_raw_mean", "margin_left", "n_lines", "n_words"]
+
+
+def example_pages(n=6):
+    """Verification pages (writers the models never saw), if the dataset is downloaded."""
+    sp, pages = ROOT / "data" / "split.csv", ROOT / "data" / "pages"
+    if not (sp.exists() and pages.is_dir()):
+        return []
+    forms = pd.read_csv(sp).query("split == 'verification'").form
+    return [str(p) for f in forms if (p := pages / f"{f}.png").exists()][:n]
+
+
+def run(image, models, dpi=None):
+    """Analyze one image; save JSON and QA overlay to results/demo/. Returns (result, json_path, overlay_path)."""
+    import cv2
+    from hwa.overlay import debug_overlay
+    page, res = analyze(image, models, dpi=dpi)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    stem = Path(image).stem
+    js, ov = OUT_DIR / f"{stem}.json", OUT_DIR / f"{stem}_overlay.png"
+    js.write_text(json.dumps(res, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+    cv2.imwrite(str(ov), debug_overlay(page))
+    return res, js, ov
+
+
+def _bar(p, width=20):
+    n = round((p or 0) * width)
+    return "█" * n + "·" * (width - n)
+
+
+def _mark(d):
+    return "" if "correct" not in d else ("  ✓" if d["correct"] else f"  ✗ actual: {d['actual']}")
+
+
+# ------------------------------------------------------------------ terminal
+def report(res):
+    out = [f"Document: {res['source']}", f"Models:   {', '.join(res['models_used'])}"]
+    rec = res["dataset_record"]
+    if rec:
+        seen = "seen" if rec["writer_seen_in_training"] else "NOT seen"
+        out.append(f"Dataset:  writer {rec['writer_id']} ({rec['split']} split, {seen} in training); "
+                   f"{rec['categories_correct']} categories and {rec['traits_correct']} traits correct")
+    q = res["qa"]
+    out += ["", f"Detected {q['lines_detected']} lines, ~{q['words_estimated']} words; "
+                f"rotation removed {q['page_rotation_removed_deg']}°", "", "MEASUREMENTS"]
+    for k in KEY_METRICS:
+        m = res["metrics"][k]
+        out.append(f"  {k:<18} {m['value']!s:>8}   {m['description']}")
+    out += ["", "GRAPHOLOGY CATEGORIES"]
+    for c, d in res["graphology_features"].items():
+        out.append(f"  {c:<14} {d['predicted']:<34} {_bar(d['confidence'])} {d['confidence']:.2f}{_mark(d)}")
+    out += ["", "PERSONALITY TRAITS (graphology rules)"]
+    for t, d in res["personality_traits"].items():
+        p = d["probability_observed"]
+        prob = f"p={p:.2f}" if p is not None else "from categories"
+        out.append(f"  {t:<22} {d['predicted']:<18} {prob:<16}{_mark(d)}")
+    out += ["", res["disclaimer"]]
+    return "\n".join(out)
+
+
+# ------------------------------------------------------------------ web
+def _md_tables(res):
+    rec = res["dataset_record"]
+    head = ""
+    if rec:
+        seen = "seen" if rec["writer_seen_in_training"] else "**not seen**"
+        head = (f"Dataset page: writer {rec['writer_id']}, {rec['split']} split, {seen} in training. "
+                f"Correct: {rec['categories_correct']} categories, {rec['traits_correct']} traits.\n\n")
+    has_gt = rec is not None
+    gt_col = " | Actual" if has_gt else ""
+    gt_sep = " | ---" if has_gt else ""
+
+    def gt(d):
+        return f" | {'✓' if d['correct'] else '✗ ' + d['actual']}" if has_gt else ""
+
+    cats = [f"| Category | Prediction | Confidence{gt_col} |", f"| --- | --- | ---{gt_sep} |"]
+    cats += [f"| {c} | {d['predicted']} | {d['confidence']:.2f}{gt(d)} |"
+             for c, d in res["graphology_features"].items()]
+    traits = [f"| Trait | Prediction | Probability | Method{gt_col} |", f"| --- | --- | --- | ---{gt_sep} |"]
+    for t, d in res["personality_traits"].items():
+        p = d["probability_observed"]
+        traits.append(f"| {t} | {d['predicted']} | {'—' if p is None else f'{p:.2f}'} | {d['method']}{gt(d)} |")
+    metrics = ["| Measurement | Value | Meaning |", "| --- | --- | --- |"]
+    metrics += [f"| {k} | {res['metrics'][k]['value']} | {res['metrics'][k]['description']} |" for k in KEY_METRICS]
+    return (head + "\n".join(cats), "\n".join(traits), "\n".join(metrics),
+            f"*{res['disclaimer']}*")
+
+
+def web(model_choice, port):
+    try:
+        import gradio as gr
+    except ImportError:
+        sys.exit("The web demo needs gradio: pip install gradio")
+    cache = {}
+
+    def go(image, which):
+        if not image:
+            raise gr.Error("Upload a handwriting image first.")
+        if which not in cache:
+            cache[which] = load_models(which)
+        res, js, ov = run(image, cache[which])
+        return (str(ov), *_md_tables(res), res, str(js))
+
+    with gr.Blocks(title="Handwriting analysis demo") as ui:
+        gr.Markdown("# Handwriting analysis\nUpload one page of handwriting and get one analysis: "
+                    "measurements, 7 graphology categories and 8 graphology traits.")
+        with gr.Row():
+            with gr.Column(scale=1):
+                img = gr.Image(type="filepath", label="Handwriting page")
+                which = gr.Dropdown(["auto", "features", "deep", "ensemble"], value=model_choice, label="Model")
+                btn = gr.Button("Analyze", variant="primary")
+                ex = example_pages()
+                if ex:
+                    gr.Examples(ex, inputs=img, label="Verification pages (unseen writers)")
+            with gr.Column(scale=1):
+                overlay = gr.Image(label="QA overlay: red = baseline, orange = x-height, green = slant")
+        cats, traits, metrics, disc = gr.Markdown(), gr.Markdown(), gr.Markdown(), gr.Markdown()
+        with gr.Accordion("Full JSON", open=False):
+            raw = gr.JSON()
+            dl = gr.File(label="Download JSON")
+        btn.click(go, [img, which], [overlay, cats, traits, metrics, disc, raw, dl])
+    ui.launch(server_port=port)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("image", nargs="?", help="handwriting page image (default: a verification page)")
+    ap.add_argument("--model", default="auto", choices=["auto", "features", "deep", "ensemble"])
+    ap.add_argument("--dpi", type=float, help="scan resolution; enables x_height_mm")
+    ap.add_argument("--web", action="store_true", help="launch the browser UI instead")
+    ap.add_argument("--port", type=int, default=7860)
+    a = ap.parse_args()
+    if a.web:
+        return web(a.model, a.port)
+    image = a.image
+    if image is None:
+        ex = example_pages(1)
+        if not ex:
+            sys.exit("Give an image path: python demo.py page.png")
+        image = ex[0]
+    if not Path(image).exists():
+        sys.exit(f"not found: {image}")
+    res, js, ov = run(image, load_models(a.model), dpi=a.dpi)
+    print(report(res))
+    print(f"\nJSON:    {js}\nOverlay: {ov}")
+
+
+if __name__ == "__main__":
+    main()

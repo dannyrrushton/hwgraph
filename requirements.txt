@@ -10,3 +10,4 @@ scikit-learn>=1.3
 pandas>=2.0
 joblib>=1.3
 pytest>=7
+gradio>=5         # web demo only (python demo.py --web)

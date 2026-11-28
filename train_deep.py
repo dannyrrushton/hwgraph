@@ -218,8 +218,11 @@ def main():
             best, bad = ev["score"], 0
             route = {t: ("head" if ev["traits_head"].get(t, 0) >= ev["traits_rules"].get(t, 0) else "rules")
                      for t in TRAIT_NAMES}
-            torch.save({"state_dict": model.state_dict(), "config": cfg.to_dict(), "trait_route": route,
-                        "train_writers": sorted(df.writer.unique())}, out / "model.pt")
+            # fp16 weights halve the file (it ships via Git LFS); loading casts back to fp32
+            sd = {k: (v.half() if v.is_floating_point() else v) for k, v in model.state_dict().items()}
+            torch.save({"state_dict": sd, "config": cfg.to_dict(), "trait_route": route,
+                        "train_writers": sorted(df.writer.unique()), "weights_dtype": "float16"},
+                       out / "model.pt")
             (out / "config.json").write_text(json.dumps(cfg.to_dict(), indent=2))
             (out / "training_report.json").write_text(json.dumps(
                 {"best_epoch": ep, "internal_val": ev, "trait_route": route,

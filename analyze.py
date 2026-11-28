@@ -99,7 +99,17 @@ class DeepModel:
         return cat_p, traits
 
 
+def _is_lfs_pointer(p: Path) -> bool:
+    """A clone without git-lfs leaves a ~130-byte text stub where the model file should be."""
+    with open(p, "rb") as fh:
+        return fh.read(40).startswith(b"version https://git-lfs")
+
+
 def load_models(which):
+    for p in (FEATURES_MODEL, DEEP_MODEL):
+        if p.exists() and _is_lfs_pointer(p):
+            sys.exit(f"{p.relative_to(ROOT)} is a Git LFS pointer, not the model. "
+                     "Install git-lfs, then run: git lfs install && git lfs pull")
     avail = {"features": FEATURES_MODEL.exists(), "deep": DEEP_MODEL.exists()}
     if which == "auto":
         which = "ensemble" if all(avail.values()) else ("deep" if avail["deep"] else "features")

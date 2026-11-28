@@ -1,0 +1,186 @@
+{
+  "n_train_pages": 1387,
+  "n_train_writers": 611,
+  "feature_cols": [
+    "slant_deg",
+    "slant_std_deg",
+    "line_direction_deg",
+    "baseline_waviness",
+    "line_angle_std_deg",
+    "x_height_px",
+    "x_height_rel",
+    "size_variability",
+    "word_spacing",
+    "letter_spacing",
+    "line_spacing",
+    "stroke_width",
+    "stroke_width_px",
+    "ink_darkness",
+    "connectedness",
+    "pieces_per_word",
+    "loops_per_word",
+    "margin_left",
+    "margin_right",
+    "margin_top",
+    "margin_left_drift",
+    "margin_left_std",
+    "ink_density",
+    "n_lines",
+    "n_words",
+    "ink_raw_mean",
+    "ink_raw_p10",
+    "ink_contrast",
+    "legacy_baseline_angle",
+    "legacy_top_margin",
+    "legacy_letter_size",
+    "legacy_line_spacing",
+    "legacy_word_spacing",
+    "legacy_pen_pressure",
+    "legacy_slant_angle",
+    "page_aspect"
+  ],
+  "categories": {
+    "baseline": {
+      "accuracy": 0.701,
+      "balanced_accuracy": 0.621,
+      "majority_baseline_accuracy": 0.549
+    },
+    "top_margin": {
+      "accuracy": 0.75,
+      "balanced_accuracy": 0.716,
+      "majority_baseline_accuracy": 0.674
+    },
+    "letter_size": {
+      "accuracy": 0.813,
+      "balanced_accuracy": 0.809,
+      "majority_baseline_accuracy": 0.498
+    },
+    "line_spacing": {
+      "accuracy": 0.831,
+      "balanced_accuracy": 0.76,
+      "majority_baseline_accuracy": 0.516
+    },
+    "word_spacing": {
+      "accuracy": 0.784,
+      "balanced_accuracy": 0.745,
+      "majority_baseline_accuracy": 0.514
+    },
+    "pen_pressure": {
+      "accuracy": 0.938,
+      "balanced_accuracy": 0.939,
+      "majority_baseline_accuracy": 0.479
+    },
+    "slant": {
+      "accuracy": 0.739,
+      "balanced_accuracy": 0.706,
+      "majority_baseline_accuracy": 0.258
+    }
+  },
+  "traits": {
+    "emotional_stability": {
+      "cv_via_categories": {
+        "accuracy": 0.742,
+        "balanced_accuracy": 0.742,
+        "majority_baseline_accuracy": 0.519
+      },
+      "cv_direct": {
+        "accuracy": 0.725,
+        "balanced_accuracy": 0.726,
+        "majority_baseline_accuracy": 0.519
+      },
+      "chosen": "via_categories"
+    },
+    "mental_energy": {
+      "cv_via_categories": {
+        "accuracy": 0.972,
+        "balanced_accuracy": 0.902,
+        "majority_baseline_accuracy": 0.928
+      },
+      "cv_direct": {
+        "accuracy": 0.963,
+        "balanced_accuracy": 0.841,
+        "majority_baseline_accuracy": 0.928
+      },
+      "chosen": "via_categories"
+    },
+    "modesty": {
+      "cv_via_categories": {
+        "accuracy": 0.77,
+        "balanced_accuracy": 0.735,
+        "majority_baseline_accuracy": 0.69
+      },
+      "cv_direct": {
+        "accuracy": 0.755,
+        "balanced_accuracy": 0.706,
+        "majority_baseline_accuracy": 0.69
+      },
+      "chosen": "via_categories"
+    },
+    "personal_harmony": {
+      "cv_via_categories": {
+        "accuracy": 0.833,
+        "balanced_accuracy": 0.764,
+        "majority_baseline_accuracy": 0.776
+      },
+      "cv_direct": {
+        "accuracy": 0.831,
+        "balanced_accuracy": 0.742,
+        "majority_baseline_accuracy": 0.776
+      },
+      "chosen": "via_categories"
+    },
+    "lack_of_discipline": {
+      "cv_via_categories": {
+        "accuracy": 0.949,
+        "balanced_accuracy": 0.59,
+        "majority_baseline_accuracy": 0.965
+      },
+      "cv_direct": {
+        "accuracy": 0.957,
+        "balanced_accuracy": 0.535,
+        "majority_baseline_accuracy": 0.965
+      },
+      "chosen": "via_categories"
+    },
+    "poor_concentration": {
+      "cv_via_categories": {
+        "accuracy": 0.959,
+        "balanced_accuracy": 0.785,
+        "majority_baseline_accuracy": 0.942
+      },
+      "cv_direct": {
+        "accuracy": 0.965,
+        "balanced_accuracy": 0.823,
+        "majority_baseline_accuracy": 0.942
+      },
+      "chosen": "direct"
+    },
+    "non_communicativeness": {
+      "cv_via_categories": {
+        "accuracy": 0.955,
+        "balanced_accuracy": 0.833,
+        "majority_baseline_accuracy": 0.93
+      },
+      "cv_direct": {
+        "accuracy": 0.949,
+        "balanced_accuracy": 0.81,
+        "majority_baseline_accuracy": 0.93
+      },
+      "chosen": "via_categories"
+    },
+    "social_isolation": {
+      "cv_via_categories": {
+        "accuracy": 0.858,
+        "balanced_accuracy": 0.855,
+        "majority_baseline_accuracy": 0.552
+      },
+      "cv_direct": {
+        "accuracy": 0.87,
+        "balanced_accuracy": 0.869,
+        "majority_baseline_accuracy": 0.552
+      },
+      "chosen": "direct"
+    }
+  },
+  "train_seconds": 136
+}
