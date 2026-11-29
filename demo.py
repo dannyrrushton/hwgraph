@@ -37,16 +37,17 @@ def example_pages(n=6):
     return out[:n]
 
 
-def run(image, models, dpi=None):
+def run(image, models, dpi=None, overlay_ext=".png"):
     """Analyze one image; save JSON and QA overlay to results/demo/. Returns (result, json_path, overlay_path)."""
     import cv2
     from hwa.overlay import measurement_overlay
     page, res = analyze(image, models, dpi=dpi)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     stem = Path(image).stem
-    js, ov = OUT_DIR / f"{stem}.json", OUT_DIR / f"{stem}_overlay.png"
+    js, ov = OUT_DIR / f"{stem}.json", OUT_DIR / f"{stem}_overlay{overlay_ext}"
     js.write_text(json.dumps(res, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
-    cv2.imwrite(str(ov), measurement_overlay(page, {k: v["value"] for k, v in res["metrics"].items()}))
+    params = [cv2.IMWRITE_WEBP_QUALITY, 90] if overlay_ext == ".webp" else []   # webp: ~5x smaller
+    cv2.imwrite(str(ov), measurement_overlay(page, {k: v["value"] for k, v in res["metrics"].items()}), params)
     return res, js, ov
 
 
@@ -130,15 +131,21 @@ def _md_tables(res):
             "### Measurements\n" + "\n".join(metrics), res["disclaimer"])
 
 
-def web(model_choice, port):
+def web(model_choice, port, server=False):
+    """Browser UI. server=True is for hosting (e.g. the Cloudflare container): listen on all
+    interfaces, no browser, models and the sample analyzed before the first visitor arrives."""
     os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
     try:
         import gradio as gr
     except ImportError:
         sys.exit("The web demo needs gradio: pip install gradio")
     import hashlib
+    import mimetypes
+    from collections import OrderedDict
+    mimetypes.add_type("image/webp", ".webp")       # slim Python images don't know it
     import demo_ui
-    models, results = {}, {}
+    models, results = {}, OrderedDict()
+    KEEP = 24                                        # cached analyses (the sample is never evicted)
 
     def go(image, which):
         if not image:
@@ -147,10 +154,21 @@ def web(model_choice, port):
         if key not in results:                       # re-opening the page doesn't re-analyze
             if which not in models:
                 models[which] = load_models(which)
-            results[key] = run(image, models[which])
+            results[key] = run(image, models[which], overlay_ext=".webp")
+            while len(results) > KEEP:
+                old = next(k for k in results if k[1] != sample_md5)
+                del results[old]
+        results.move_to_end(key)
         res, js, ov = results[key]
         cats, traits, metrics, disc = _md_tables(res)
         return (str(ov), demo_ui.trait_heatmap(res), cats, metrics, traits, disc, res, str(js))
+
+    sample_md5 = hashlib.md5(SAMPLE.read_bytes()).hexdigest() if SAMPLE.exists() else None
+    if server:
+        print("Loading models and analyzing the sample page ...", flush=True)
+        models[model_choice] = load_models(model_choice)
+        if SAMPLE.exists():
+            go(str(SAMPLE), model_choice)
 
     with gr.Blocks(title="Handwriting Analysis") as ui:
         gr.HTML(demo_ui.hero())
@@ -182,8 +200,12 @@ def web(model_choice, port):
         btn.click(go, [img, which], outputs)
         if SAMPLE.exists():                          # show the sample's reading straight away
             ui.load(go, [img, which], outputs)
-    print("Opening the demo in your browser. Keep this window open; close it to stop the demo.")
-    ui.launch(server_port=port, inbrowser=True, theme=demo_ui.theme(), css=demo_ui.CSS, head=demo_ui.HEAD)
+    if server:
+        print(f"Serving on 0.0.0.0:{port}", flush=True)
+    else:
+        print("Opening the demo in your browser. Keep this window open; close it to stop the demo.")
+    ui.launch(server_name="0.0.0.0" if server else None, server_port=port, inbrowser=not server,
+              max_file_size="15mb", theme=demo_ui.theme(), css=demo_ui.CSS, head=demo_ui.HEAD)
 
 
 def main():
@@ -193,9 +215,11 @@ def main():
     ap.add_argument("--dpi", type=float, help="scan resolution; enables x_height_mm")
     ap.add_argument("--web", action="store_true", help="launch the browser UI instead")
     ap.add_argument("--port", type=int, default=7860)
+    ap.add_argument("--server", action="store_true",
+                    help="with --web: host mode (all interfaces, no browser, preload models)")
     a = ap.parse_args()
     if a.web:
-        return web(a.model, a.port)
+        return web(a.model, a.port, server=a.server)
     image = a.image or str(SAMPLE)
     if not Path(image).exists():
         sys.exit(f"not found: {image}")

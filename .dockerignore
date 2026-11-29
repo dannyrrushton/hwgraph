@@ -1,0 +1,13 @@
+# Only what deploy/cloudflare/Dockerfile copies is needed; keep the build context small.
+*
+!requirements-demo.txt
+!analyze.py
+!demo.py
+!demo_ui.py
+!demo01.png
+!hwa/
+!models/
+!data/dataset.csv
+!data/split.csv
+hwa/__pycache__
+models/fp32_backup

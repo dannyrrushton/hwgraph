@@ -120,6 +120,44 @@ training. With `data/` downloaded, the web UI also lists other verification page
 The deep model is stored in half precision (175 MB instead of 350 MB). Verification scores are
 identical to the full-precision weights. `train_deep.py` saves in half precision too.
 
+## Hosted demo (Cloudflare Containers)
+
+The web demo runs at **https://demo.rushtontechnica.com**. It's kept separate from the main site:
+the main site is untouched, and the demo answers only at that subdomain. Files are in
+`deploy/cloudflare/`:
+
+| File | What it does |
+|---|---|
+| `Dockerfile` | Image built from the repo root. It has CPU-only PyTorch, the models, and the DINOv2 config baked in, so nothing is fetched at runtime (about 3 GB). |
+| `src/index.ts` | A Worker that sends every request to one shared container on a `standard-4` instance (4 vCPU, 12 GiB). While the container wakes up, page loads get a "Warming up" page that reloads itself. |
+| `wrangler.jsonc` | Serves only the custom domain `demo.rushtontechnica.com`; the `*.workers.dev` URL is off. |
+
+The container runs `demo.py --web --server`. That mode loads the models and analyzes the sample
+before it accepts visitors, keeps at most 24 cached results, and limits uploads to 15 MB.
+
+**Cost.** This needs the Workers Paid plan ($5/month). The container sleeps after 15 idle minutes,
+and nothing is charged while it sleeps. While it's awake, it costs about $0.11/hour, mostly for
+memory; CPU is billed only while it computes. The first visit after a sleep or a deploy takes
+about 45–60 seconds to warm up. After that, the sample shows in about 2 seconds, and an uploaded
+page takes about 15 seconds.
+
+**Redeploy** after changing the demo (Docker must be running):
+
+```bash
+cd deploy/cloudflare
+npm install                 # once
+npx wrangler login          # once per machine
+npx wrangler deploy         # builds and uploads the image, then updates the Worker
+npx wrangler tail           # live logs
+```
+
+Each deploy gets its own container, named after the Worker version. A new image takes effect
+straight away: the next visitor sees the warm-up page while it starts. The previous container
+sleeps after its 15 idle minutes.
+
+The link is public: anyone who has it can use the demo. The models and `demo01.png` come from the
+IAM dataset, which is licensed for non-commercial research only.
+
 ## Training from scratch (GPU machine)
 
 ```bash

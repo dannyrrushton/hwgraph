@@ -1,0 +1,33 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "hwgraph-demo",
+	"main": "src/index.ts",
+	"compatibility_date": "2025-10-08",
+	"compatibility_flags": ["nodejs_compat"],
+	"observability": { "enabled": true },
+
+	// only reachable at the custom domain (no *.workers.dev or preview URLs)
+	"workers_dev": false,
+	"preview_urls": false,
+	"routes": [{ "pattern": "demo.rushtontechnica.com", "custom_domain": true }],
+	"vars": { "PUBLIC_URL": "https://demo.rushtontechnica.com" },
+	// each deploy gets its own container (named by version id), so a new image takes effect at once
+	"version_metadata": { "binding": "CF_VERSION_METADATA" },
+
+	"containers": [
+		{
+			"class_name": "DemoContainer",
+			"scheduling_policy": "durable_object",
+			"images": {
+				// built from the repo root so the image can include the code and models
+				"base": { "dockerfile": "./Dockerfile", "build_context": "../.." }
+			}
+		}
+	],
+	"durable_objects": {
+		"bindings": [{ "class_name": "DemoContainer", "name": "DEMO" }]
+	},
+	"exports": {
+		"DemoContainer": { "type": "durable-object", "storage": "sqlite" }
+	}
+}

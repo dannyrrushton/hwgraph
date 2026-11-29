@@ -21,3 +21,7 @@ __pycache__/
 venv/
 penv/
 .ipynb_checkpoints/
+
+# Cloudflare Worker deps and build output
+deploy/cloudflare/node_modules/
+deploy/cloudflare/.wrangler/

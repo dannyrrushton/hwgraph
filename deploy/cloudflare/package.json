@@ -1,0 +1,13 @@
+{
+	"name": "hwgraph-demo-worker",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"deploy": "wrangler deploy",
+		"check": "wrangler deploy --dry-run",
+		"logs": "wrangler tail"
+	},
+	"devDependencies": {
+		"wrangler": "4.136.1"
+	}
+}
