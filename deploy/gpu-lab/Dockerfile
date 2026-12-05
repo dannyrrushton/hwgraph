@@ -1,4 +1,4 @@
-# Handwriting demo for gpu-lab (ardjuna, RTX A6000), built from the repo root.
+# Handwriting demo for gpu-lab, built from the repo root.
 # Same app as deploy/cloudflare/Dockerfile, but with CUDA PyTorch so the deep model runs on the GPU.
 # The CUDA runtime ships inside the PyTorch wheels; the host only needs the NVIDIA driver and the
 # NVIDIA Container Toolkit. Falls back to CPU if no GPU is visible.
